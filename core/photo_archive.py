@@ -6,15 +6,18 @@ album so they can be deleted by hand.
 
 The module never deletes anything. Deleting is done by the user in Photos.
 
+Originals that are only in iCloud are downloaded automatically (through
+Photos, using PhotoKit) as part of the copy.
+
 A photo is "verified" only when all of the following hold:
     * every file Photos holds for it (original, edited version, Live Photo
-      video, RAW) is on this Mac and was copied;
+      video, RAW) is on this Mac after the download and was copied;
     * every copied file exists, is not empty, and has the same SHA-256 as
       its source file in the Photos library;
     * osxphotos reported no error for it.
 
-Photos that are not on this Mac, are shared, or are in Recently Deleted are
-skipped and never put in the album.
+Photos that are shared or are in Recently Deleted are skipped and never put
+in the album, as is any photo whose original could not be downloaded.
 """
 
 import collections
@@ -22,6 +25,7 @@ import dataclasses
 import datetime
 import hashlib
 import json
+import shutil
 import subprocess
 import tempfile
 import time
@@ -39,6 +43,8 @@ DEFAULT_ALBUM = "Ready to Delete"
 MANIFEST_DIR = ".icloud_photo_archive"
 EXPORT_DB = ".osxphotos_export.db"
 _CHUNK = 1024 * 1024
+SPACE_MARGIN = 1.2
+_disk_usage = shutil.disk_usage
 STAGE_CHECKS = 10
 STAGE_WAIT = 3
 _sleep = time.sleep
@@ -63,6 +69,9 @@ class Photo:
         date: Date the photo was taken, as text.
         sources: Local files Photos holds for the photo that must be copied.
         skip_reason: Why the photo cannot be archived now; None if it can.
+        needs_download: True when only a file missing from this Mac stops
+            the photo; Photos can download it from iCloud.
+        size: Size of the original in bytes, as Photos records it.
     """
 
     uuid: str
@@ -70,6 +79,8 @@ class Photo:
     date: str
     sources: list = dataclasses.field(default_factory=list)
     skip_reason: Optional[str] = None
+    needs_download: bool = False
+    size: int = 0
 
 
 def classify(record: dict) -> Photo:
@@ -83,7 +94,8 @@ def classify(record: dict) -> Photo:
     """
     photo = Photo(uuid=record["uuid"],
                   name=record.get("original_filename") or "",
-                  date=str(record.get("date") or ""))
+                  date=str(record.get("date") or ""),
+                  size=int(record.get("original_filesize") or 0))
     if record.get("intrash"):
         photo.skip_reason = "in Recently Deleted"
         return photo
@@ -93,15 +105,19 @@ def classify(record: dict) -> Photo:
         return photo
     if record.get("ismissing") or not record.get("path"):
         photo.skip_reason = "original is not on this Mac"
+        photo.needs_download = True
         return photo
     if record.get("hasadjustments") and not record.get("path_edited"):
         photo.skip_reason = "edited version is not on this Mac"
+        photo.needs_download = True
         return photo
     if record.get("live_photo") and not record.get("path_live_photo"):
         photo.skip_reason = "Live Photo video is not on this Mac"
+        photo.needs_download = True
         return photo
     if record.get("has_raw") and not record.get("path_raw"):
         photo.skip_reason = "RAW file is not on this Mac"
+        photo.needs_download = True
         return photo
     for key in ("path", "path_edited", "path_live_photo",
                 "path_edited_live_photo", "path_raw"):
@@ -111,6 +127,7 @@ def classify(record: dict) -> Photo:
     for source in photo.sources:
         if not source.is_file():
             photo.skip_reason = f"source file not found: {source}"
+            photo.needs_download = True
             break
     return photo
 
@@ -292,8 +309,8 @@ class Config:
     library: Optional[str] = None
     dry_run: bool = False
     stage: bool = True
-    download_missing: bool = False
-    download_timeout: int = 1800
+    download: bool = True
+    download_timeout: int = 3600
     allow_duplicates: bool = False
 
 
@@ -322,10 +339,14 @@ def _query_args(config: Config) -> list:
     return ["--from-date", config.from_date, "--to-date", config.to_date]
 
 
-def _export_args(config: Config, uuid_file: Path, report: Path) -> list:
-    return [str(config.dest), "--uuid-from-file", str(uuid_file),
+def _export_args(config: Config, uuid_file: Path, report: Path,
+                 download: bool) -> list:
+    args = [str(config.dest), "--uuid-from-file", str(uuid_file),
             "--directory", config.directory, "--update",
             "--report", str(report)]
+    if download:
+        args += ["--download-missing", "--use-photokit"]
+    return args
 
 
 def run(config: Config, tool: Osxphotos) -> int:
@@ -347,43 +368,56 @@ def _run(config: Config, tool: Osxphotos, work: Path) -> int:
         _say(f"error: destination folder not found: {config.dest}. "
              "Mount the share first; the folder is not created.")
         return EXIT_ERROR
-    records = tool.query(_query_args(config))
-    photos = [classify(record) for record in records]
-    eligible = [p for p in photos if p.skip_reason is None]
-    skipped = [p for p in photos if p.skip_reason is not None]
-    _summary_before(photos, eligible, skipped)
+    photos = [classify(record) for record in tool.query(_query_args(config))]
+    if not photos:
+        _explain_empty_range(config, tool)
+        return EXIT_OK
+    ready = [p for p in photos if p.skip_reason is None]
+    to_download = [p for p in photos if p.needs_download and config.download]
+    candidates = ready + to_download
+    skipped = [p for p in photos if p not in candidates]
+    _summary_before(photos, ready, to_download, skipped)
     if config.dry_run:
         _say("Dry run: nothing was copied and no album was changed.")
         return EXIT_OK
-
-    if config.download_missing:
-        _download_missing(config, tool, skipped, work)
-        photos = [classify(r) for r in tool.query(_query_args(config))]
-        eligible = [p for p in photos if p.skip_reason is None]
-        skipped = [p for p in photos if p.skip_reason is not None]
-        _say(f"After downloading: {len(eligible)} photos can be archived, "
-             f"{len(skipped)} cannot.")
-    if not eligible:
-        _say("Nothing to archive. Photos not on this Mac stay in iCloud "
-             "and are untouched.")
+    if not candidates:
+        _say("Nothing to archive.")
         return EXIT_OK
+    problem = _check_space(config, candidates, to_download)
+    if problem:
+        _say(f"error: {problem}")
+        return EXIT_ERROR
 
     uuid_file = work / "uuids.txt"
-    _write_lines(uuid_file, [p.uuid for p in eligible])
+    _write_lines(uuid_file, [p.uuid for p in candidates])
     report = work / "report.json"
-    status = tool.export(_export_args(config, uuid_file, report))
+    if to_download:
+        _say(f"Copying {len(candidates)} photos; downloading "
+             f"{len(to_download)} from iCloud first (stops after "
+             f"{config.download_timeout} seconds)...")
+    status = tool.export(
+        _export_args(config, uuid_file, report, bool(to_download)),
+        timeout=config.download_timeout if to_download else None)
     if status != 0:
-        _say(f"warning: osxphotos export exited with status {status}; "
+        _say(f"warning: osxphotos export ended with status {status}; "
              "every photo is still checked below.")
     errors = _report_errors(report)
 
+    fresh = {p.uuid: p for p in
+             (classify(r) for r in tool.query(_query_args(config)))}
     verified, failed = {}, {}
-    for photo in eligible:
-        files = tool.uuid_files(config.dest, photo.uuid)
-        verdict = verify_photo(photo, files, errors.get(photo.uuid, []))
+    for photo in candidates:
+        current = fresh.get(photo.uuid, photo)
+        if current.skip_reason is not None:
+            verdict = Verdict(ok=False, files=[], problems=[
+                f"the original could not be read: {current.skip_reason}"])
+        else:
+            files = tool.uuid_files(config.dest, photo.uuid)
+            verdict = verify_photo(current, files,
+                                   errors.get(photo.uuid, []))
         (verified if verdict.ok else failed)[photo.uuid] = verdict
-    names = {p.uuid: p for p in eligible}
-    _say(f"Verified byte-for-byte: {len(verified)} of {len(eligible)}.")
+    names = {p.uuid: p for p in candidates}
+    _say(f"Verified byte-for-byte: {len(verified)} of {len(candidates)}.")
     for uuid, verdict in failed.items():
         _say(f"  NOT VERIFIED {names[uuid].name} ({uuid}): "
              + "; ".join(verdict.problems))
@@ -398,9 +432,7 @@ def _run(config: Config, tool: Osxphotos, work: Path) -> int:
         for group in duplicates:
             _say("  identical: " + " | ".join(group))
 
-    exit_code = EXIT_OK
-    if failed:
-        exit_code = EXIT_UNVERIFIED
+    exit_code = EXIT_UNVERIFIED if failed else EXIT_OK
     if duplicates and not config.allow_duplicates:
         _say("Not staged: duplicates found. Review them, then rerun with "
              "--allow-duplicates to stage the verified photos anyway.")
@@ -408,8 +440,7 @@ def _run(config: Config, tool: Osxphotos, work: Path) -> int:
     if not config.stage or not verified:
         _say("Nothing staged." if verified else "No photo was verified.")
         return exit_code
-    staged = _stage(config, tool, set(verified), work)
-    if not staged:
+    if not _stage(config, tool, set(verified), work):
         return EXIT_STAGING
     _say(f"Staged {len(verified)} photos in the album '{config.album}'.")
     _say("Next: in Photos, open the album, check it, press Cmd+A then "
@@ -417,30 +448,58 @@ def _run(config: Config, tool: Osxphotos, work: Path) -> int:
     return exit_code
 
 
-def _summary_before(photos: list, eligible: list, skipped: list) -> None:
-    _say(f"Photos in range: {len(photos)}; can be archived now: "
-         f"{len(eligible)}; cannot: {len(skipped)}.")
+def _gb(size: float) -> str:
+    """Formats a byte count as MB or GB."""
+    if size < 1e9:
+        return f"{size / 1e6:.1f} MB"
+    return f"{size / 1e9:.1f} GB"
+
+
+def _summary_before(photos: list, ready: list, to_download: list,
+                    skipped: list) -> None:
+    _say(f"Photos in range: {len(photos)}.")
+    _say(f"  {len(ready)} ready to copy (originals are on this Mac)")
+    if to_download:
+        _say(f"  {len(to_download)} will be downloaded from iCloud first "
+             f"(about {_gb(sum(p.size for p in to_download))})")
     reasons = collections.Counter(p.skip_reason for p in skipped)
     for reason, count in reasons.most_common():
-        _say(f"  {count} skipped: {reason}")
+        _say(f"  {count} will be skipped: {reason}")
 
 
-def _download_missing(config: Config, tool: Osxphotos, skipped: list,
-                      work: Path) -> None:
-    wanted = [p.uuid for p in skipped
-              if p.skip_reason and "not on this Mac" in p.skip_reason]
-    if not wanted:
+def _check_space(config: Config, candidates: list,
+                 to_download: list) -> Optional[str]:
+    """Returns a problem text when a disk is too small, else None."""
+    need_mac = sum(p.size for p in to_download) * SPACE_MARGIN
+    need_nas = sum(p.size for p in candidates) * SPACE_MARGIN
+    free_mac = _disk_usage(Path.home()).free
+    free_nas = _disk_usage(config.dest).free
+    if need_mac > free_mac:
+        return (f"the downloads need about {_gb(need_mac)} on this Mac but "
+                f"only {_gb(free_mac)} is free. Use a shorter date range.")
+    if need_nas > free_nas:
+        return (f"the copies need about {_gb(need_nas)} on the NAS but "
+                f"only {_gb(free_nas)} is free.")
+    return None
+
+
+def _explain_empty_range(config: Config, tool: Osxphotos) -> None:
+    _say(f"No photos found from {config.from_date} up to (not including) "
+         f"{config.to_date}.")
+    _say("Photos already deleted from Photos are not listed. Check the dates.")
+    days = sorted({str(r.get("date", ""))[:10] for r in
+                   tool.query([]) if r.get("date")})
+    if not days:
+        _say("The library holds no photos.")
         return
-    uuid_file = work / "download_uuids.txt"
-    _write_lines(uuid_file, wanted)
-    _say(f"Downloading {len(wanted)} photos from iCloud through Photos "
-         f"(stops after {config.download_timeout} seconds)...")
-    status = tool.export(
-        _export_args(config, uuid_file, work / "download_report.json")
-        + ["--download-missing"], timeout=config.download_timeout)
-    if status != 0:
-        _say(f"warning: download step ended with status {status}; photos "
-             "that did not arrive stay in iCloud.")
+    _say(f"The library holds photos from {days[0]} to {days[-1]}.")
+    try:
+        target = datetime.date.fromisoformat(config.from_date[:10])
+    except ValueError:
+        return
+    near = sorted(days, key=lambda d: abs(
+        (datetime.date.fromisoformat(d) - target).days))[:5]
+    _say("Nearest dates with photos: " + ", ".join(sorted(near)))
 
 
 def _stage(config: Config, tool: Osxphotos, verified: set,

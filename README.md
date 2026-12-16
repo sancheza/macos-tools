@@ -79,7 +79,7 @@ Open an issue or submit a PR — contributions are welcome!
 
 # iCloud Photo Archive
 
-`scripts/icloud_photo_archive.py` copies photos from the Apple Photos library to a folder on the NAS, checks that every copy is byte-identical to its source, and puts only the verified photos in a Photos album (`Ready to Delete`) so you can delete them in Photos. It never deletes anything.
+`scripts/icloud_photo_archive.py` downloads photos from iCloud through Photos, copies them to a folder on the NAS, checks that every copy is byte-identical to its source, and puts only the verified photos in a Photos album (`Ready to Delete`) so you can delete them in Photos. It never deletes anything.
 
 ## Setup
 

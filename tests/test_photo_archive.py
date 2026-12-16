@@ -67,6 +67,10 @@ class FakePhotos:
             if uuid in self.drop:
                 continue
             record = next(r for r in self.records if r["uuid"] == uuid)
+            if record.get("ismissing"):
+                if "--download-missing" not in args or not record.get("cloud"):
+                    continue
+                record.update(path=record["cloud"], ismissing=False)
             for key in ("path", "path_edited", "path_live_photo"):
                 if record.get(key):
                     source = Path(record[key])
@@ -223,12 +227,81 @@ def test_osxphotos_error_blocks_verification(tmp_path, dest):
     assert not pa.verify_photo(photo, [copy], ["disk full"]).ok
 
 
-def test_photos_not_on_this_mac_are_never_staged(tmp_path, dest):
-    records = [make_record(tmp_path, "AAAA", ismissing=True),
-               make_record(tmp_path, "BBBB")]
+def missing_record(tmp_path, uuid, downloadable=True):
+    record = make_record(tmp_path, uuid)
+    record.update(ismissing=True, original_filesize=100)
+    if downloadable:
+        record["cloud"] = record["path"]
+    record["path"] = None
+    return record
+
+
+def test_missing_original_is_downloaded_then_archived(tmp_path, dest):
+    records = [missing_record(tmp_path, "AAAA"), make_record(tmp_path, "BBBB")]
     fake, code = run_with(tmp_path, dest, records)
     assert code == pa.EXIT_OK
+    assert fake.album == {"AAAA", "BBBB"}
+    export = next(c for c in fake.calls if c[0] == "export")
+    assert "--download-missing" in export and "--use-photokit" in export
+
+
+def test_no_download_flag_skips_missing_photos(tmp_path, dest):
+    records = [missing_record(tmp_path, "AAAA"), make_record(tmp_path, "BBBB")]
+    fake, code = run_with(tmp_path, dest, records, download=False)
+    assert code == pa.EXIT_OK
     assert fake.album == {"BBBB"}
+    export = next(c for c in fake.calls if c[0] == "export")
+    assert "--download-missing" not in export
+
+
+def test_download_flags_absent_when_nothing_to_download(tmp_path, dest):
+    fake, _ = run_with(tmp_path, dest, [make_record(tmp_path, "AAAA")])
+    export = next(c for c in fake.calls if c[0] == "export")
+    assert "--download-missing" not in export
+
+
+def test_photo_that_cannot_be_downloaded_is_not_staged(tmp_path, dest):
+    records = [missing_record(tmp_path, "AAAA", downloadable=False),
+               make_record(tmp_path, "BBBB")]
+    fake, code = run_with(tmp_path, dest, records)
+    assert code == pa.EXIT_UNVERIFIED
+    assert fake.album == {"BBBB"}
+
+
+def test_shared_and_deleted_photos_are_never_staged(tmp_path, dest):
+    records = [make_record(tmp_path, "AAAA", shared=True),
+               make_record(tmp_path, "BBBB", intrash=True),
+               make_record(tmp_path, "CCCC")]
+    fake, code = run_with(tmp_path, dest, records)
+    assert code == pa.EXIT_OK
+    assert fake.album == {"CCCC"}
+
+
+def test_not_enough_space_stops_before_copying(tmp_path, dest, monkeypatch):
+    class Usage:
+        free = 10
+    monkeypatch.setattr(pa, "_disk_usage", lambda path: Usage())
+    fake, code = run_with(tmp_path, dest, [missing_record(tmp_path, "AAAA")])
+    assert code == pa.EXIT_ERROR
+    assert not any(c[0] == "export" for c in fake.calls)
+
+
+def test_empty_range_explains_and_suggests_dates(tmp_path, dest, capsys):
+    other = make_record(tmp_path, "AAAA", date="2025-06-01T10:00:00")
+    other["date"] = "2025-06-01T10:00:00"
+
+    class Fake(FakePhotos):
+        def __call__(self, args, capture=True, timeout=None):
+            if args[0] == "query" and "--from-date" in args:
+                return FakeResult("[]")
+            return super().__call__(args, capture, timeout)
+
+    fake = Fake([other], dest)
+    cfg = pa.Config(dest=dest, from_date="2025-05-03", to_date="2025-05-04")
+    assert pa.run(cfg, pa.Osxphotos(runner=fake)) == pa.EXIT_OK
+    text = capsys.readouterr().out
+    assert "No photos found" in text
+    assert "2025-06-01" in text
 
 
 def test_duplicate_content_blocks_staging(tmp_path, dest):
@@ -301,22 +374,22 @@ def test_audit_detects_changed_and_missing_files(tmp_path, dest):
     assert pa.audit(manifest) == pa.EXIT_ERROR
 
 
-def test_download_step_is_bounded_and_failure_is_not_fatal(tmp_path, dest):
-    gone = make_record(tmp_path, "AAAA", ismissing=True)
-    fake = FakePhotos([gone, make_record(tmp_path, "BBBB")], dest)
+def test_download_timeout_is_bounded_and_not_fatal(tmp_path, dest):
+    records = [missing_record(tmp_path, "AAAA"), make_record(tmp_path, "BBBB")]
+    fake = FakePhotos(records, dest)
     original = fake.__call__
 
     def timing_out(args, capture=True, timeout=None):
-        if "--download-missing" in args:
+        if args[0] == "export":
             assert timeout == 5
             raise subprocess.TimeoutExpired("osxphotos", timeout)
         return original(args, capture=capture, timeout=timeout)
 
     cfg = pa.Config(dest=dest, from_date="2025-05-03", to_date="2025-05-04",
-                    download_missing=True, download_timeout=5)
+                    download_timeout=5)
     code = pa.run(cfg, pa.Osxphotos(runner=timing_out))
-    assert code == pa.EXIT_OK
-    assert fake.album == {"BBBB"}
+    assert code == pa.EXIT_UNVERIFIED
+    assert fake.album == set()
 
 
 def test_query_failure_raises(tmp_path):

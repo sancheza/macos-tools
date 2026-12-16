@@ -53,11 +53,12 @@ def build_parser() -> argparse.ArgumentParser:
                              "change no album")
     parser.add_argument("--no-stage", action="store_true",
                         help="Copy and verify, but do not fill the album")
-    parser.add_argument("--download-missing", action="store_true",
-                        help="Ask Photos to download originals that are "
-                             "only in iCloud first (slow; may prompt)")
-    parser.add_argument("--download-timeout", type=int, default=1800,
-                        help="Seconds to wait for downloads (default 1800)")
+    parser.add_argument("--no-download", action="store_true",
+                        help="Do not download originals from iCloud; "
+                             "archive only photos already on this Mac")
+    parser.add_argument("--download-timeout", type=int, default=3600,
+                        help="Seconds to wait for the download and copy "
+                             "(default 3600)")
     parser.add_argument("--allow-duplicates", action="store_true",
                         help="Stage verified photos even when identical "
                              "files exist")
@@ -94,7 +95,7 @@ def main(argv=None) -> int:
         library=args.library,
         dry_run=args.dry_run,
         stage=not args.no_stage,
-        download_missing=args.download_missing,
+        download=not args.no_download,
         download_timeout=args.download_timeout,
         allow_duplicates=args.allow_duplicates)
     try:
