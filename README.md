@@ -74,3 +74,29 @@ Open an issue or submit a PR — contributions are welcome!
 ## License
 
 [PolyForm Noncommercial License 1.0.0](LICENSE). Personal, educational, and other noncommercial use is allowed. Commercial use requires a separate license: open an issue titled "Commercial license" at <https://github.com/sancheza/macos-tools/issues>.
+
+---
+
+# iCloud Photo Archive
+
+`scripts/icloud_photo_archive.py` copies photos from the Apple Photos library to a folder on the NAS, checks that every copy is byte-identical to its source, and puts only the verified photos in a Photos album (`Ready to Delete`) so you can delete them in Photos. It never deletes anything.
+
+## Setup
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/pip install -e .
+```
+
+Requires `osxphotos` on the PATH.
+
+## Usage
+
+```bash
+.venv/bin/python scripts/icloud_photo_archive.py --dest /Volumes/vol1/pics/Photos --from-date 2025-05-03 --to-date 2025-05-04 --dry-run
+.venv/bin/python scripts/icloud_photo_archive.py --dest /Volumes/vol1/pics/Photos --from-date 2025-05-03 --to-date 2025-05-04
+.venv/bin/python scripts/icloud_photo_archive.py --audit /Volumes/vol1/pics/Photos/.icloud_photo_archive/manifest-<time>.json
+```
+
+Full procedure and exit codes: the "iCloud Photos Sync" book in the homelab wiki. Tests: `.venv/bin/python -m pytest`.
