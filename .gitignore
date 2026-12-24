@@ -172,3 +172,7 @@ cython_debug/
 
 # PyPI configuration file
 .pypirc
+
+# Private files (never commit internal/sensitive docs or configs)
+private-*
+priv-*
