@@ -100,3 +100,26 @@ Requires `osxphotos` on the PATH.
 ```
 
 Full procedure and exit codes: the "iCloud Photos Sync" book in the homelab wiki. Tests: `.venv/bin/python -m pytest`.
+
+# termbg: save Terminal.app background colors
+
+zsh command that saves the front window's background color under a name and applies it later.
+It saves the color only, not transparency or a background picture.
+
+## Setup
+
+```bash
+mkdir -p ~/.config/zsh
+ln -s ~/dev/macos-tools/scripts/termbg.zsh ~/.config/zsh/termbg.zsh
+echo 'source ~/.config/zsh/termbg.zsh' >> ~/.zshrc
+```
+
+## Usage
+
+| Command | Action |
+| --- | --- |
+| `termbg save "dark olive"` | Save the front window's color (overwrites the same name) |
+| `termbg load "dark olive"` | Apply it to the front window |
+| `termbg list` | Show saved names |
+| `termbg rm "dark olive"` | Delete one |
+| `termbg -h`, `termbg -v` | Help, version |
