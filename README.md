@@ -103,16 +103,17 @@ Full procedure and exit codes: the "iCloud Photos Sync" book in the homelab wiki
 
 # termbg: save Terminal.app background colors
 
-zsh command that saves the front window's background color under a name and applies it later.
+Saves the background color of a Terminal window under a name and applies it later.
 It saves the color only, not transparency or a background picture.
 
 ## Setup
 
 ```bash
-mkdir -p ~/.config/zsh
-ln -s ~/dev/macos-tools/scripts/termbg.zsh ~/.config/zsh/termbg.zsh
-echo 'source ~/.config/zsh/termbg.zsh' >> ~/.zshrc
+ln -s ~/dev/macos-tools/scripts/termbg.sh ~/.local/bin/termbg
+echo 'source ~/dev/macos-tools/scripts/termbg_completion.zsh' >> ~/.zshrc   # Tab completion
 ```
+
+`~/.local/bin` must be on `PATH`, and the `source` line must come after `compinit`.
 
 ## Usage
 
@@ -120,6 +121,9 @@ echo 'source ~/.config/zsh/termbg.zsh' >> ~/.zshrc
 | --- | --- |
 | `termbg save "dark olive"` | Save the front window's color (overwrites the same name) |
 | `termbg load "dark olive"` | Apply it to the front window |
-| `termbg list` | Show saved names |
+| `termbg list` | Show saved names and colors |
 | `termbg rm "dark olive"` | Delete one |
-| `termbg -h`, `termbg -v` | Help, version |
+| `termbg --dry-run <command>` | Show what would change |
+| `termbg --help` | Full help |
+
+Colors are saved in `~/.config/termbg/`, one file per name. `TERMBG_DIR` overrides the folder.
