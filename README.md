@@ -101,10 +101,11 @@ Requires `osxphotos` on the PATH.
 
 Full procedure and exit codes: the "iCloud Photos Sync" book in the homelab wiki. Tests: `.venv/bin/python -m pytest`.
 
-# termbg: save Terminal.app background colors
+# termbg: save Terminal.app colors and fonts
 
-Saves the background color of a Terminal window under a name and applies it later.
-It saves the color only, not transparency or a background picture.
+Saves a Terminal window's profile name, background color, text colors, font and font size under a name and applies them later.
+Loading switches the window to the saved profile, then applies the saved font and any color that differs from the profile's.
+The cursor color and ANSI colors come from the profile.
 
 ## Setup
 
@@ -119,11 +120,11 @@ echo 'source ~/dev/macos-tools/scripts/termbg_completion.zsh' >> ~/.zshrc   # Ta
 
 | Command | Action |
 | --- | --- |
-| `termbg save "dark olive"` | Save the front window's color (overwrites the same name) |
+| `termbg save "dark olive"` | Save the front window's colors and font (overwrites the same name) |
 | `termbg load "dark olive"` | Apply it to the front window |
-| `termbg list` | Show saved names and colors |
+| `termbg list` | Show saved names and settings |
 | `termbg rm "dark olive"` | Delete one |
 | `termbg --dry-run <command>` | Show what would change |
 | `termbg --help` | Full help |
 
-Colors are saved in `~/.config/termbg/`, one file per name. `TERMBG_DIR` overrides the folder.
+Settings are saved in `~/.config/termbg/`, one file per name. `TERMBG_DIR` overrides the folder.

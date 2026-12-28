@@ -3,7 +3,7 @@
 # Usage: source this file from ~/.zshrc, after compinit.
 # zsh is an exception to dev ADR 0006: see repo ADR 0001.
 
-# Completes options, commands, and saved color names.
+# Completes options, commands, and saved names.
 _termbg() {
   local dir=${TERMBG_DIR:-$HOME/.config/termbg}
   _arguments \
@@ -11,6 +11,6 @@ _termbg() {
     '(- *)'{-h,--help}'[show help]' \
     '(- *)'{-v,--version}'[show version]' \
     '1:command:(save load list rm)' \
-    "2:saved color:compadd -- $dir/*(N:t)"
+    "2:saved name:compadd -- $dir/*(N:t)"
 }
 (( $+functions[compdef] )) && compdef _termbg termbg
