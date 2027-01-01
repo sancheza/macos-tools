@@ -1,5 +1,8 @@
 # macos-tools
 
+Every script, grouped by topic: open [`tools.html`](tools.html) (built from
+[`tools_catalog.toml`](tools_catalog.toml); the command to rebuild it is at the top of that file).
+
 
 # Restore Minimized Windows (macOS)
 

@@ -1,0 +1,77 @@
+# Index of this repo's tools. Rebuild tools.html, or check it, with:
+#   ~/dev/infrastructure/scripts/build_tool_directory.py --root .
+#   ~/dev/infrastructure/scripts/build_tool_directory.py --root . --check
+
+[meta]
+title = "macOS Tools Directory"
+subtitle = "Every runnable script in this repo, grouped by topic."
+repo_name = "macos-tools"
+folders = [".", "scripts"]
+rebuild = "~/dev/infrastructure/scripts/build_tool_directory.py --root ."
+
+[[topic]]
+id = "windows_and_terminal"
+name = "Windows and terminal"
+order = 1
+summary = ""
+
+[[tool]]
+id = "restore_minimized_sh"
+topic = "windows_and_terminal"
+name = "Restore one app's windows"
+path = "restore_minimized.sh"
+kind = "CLI"
+status = "active"
+safety = "mutating"
+when = "Bring back the minimized windows of one app."
+commands = ["./restore_minimized.sh"]
+
+[[tool]]
+id = "restore_minimized_all_sh"
+topic = "windows_and_terminal"
+name = "Restore all windows"
+path = "restore_minimized_all.sh"
+kind = "CLI"
+status = "active"
+safety = "mutating"
+when = "Bring back every minimized window."
+commands = ["./restore_minimized_all.sh"]
+
+[[tool]]
+id = "scripts_termbg_sh"
+topic = "windows_and_terminal"
+name = "Terminal look saver"
+path = "scripts/termbg.sh"
+kind = "CLI"
+status = "active"
+safety = "mutating"
+when = "Save and restore Terminal colors and fonts by name."
+commands = ["./scripts/termbg.sh"]
+
+[[topic]]
+id = "diagnostics_and_photos"
+name = "Diagnostics and photos"
+order = 2
+summary = ""
+
+[[tool]]
+id = "scripts_diagnose_clipboard_sh"
+topic = "diagnostics_and_photos"
+name = "Universal Clipboard check"
+path = "scripts/diagnose_clipboard.sh"
+kind = "CLI"
+status = "active"
+safety = "read-only"
+when = "Find why copy and paste between Apple devices is not working."
+commands = ["./scripts/diagnose_clipboard.sh"]
+
+[[tool]]
+id = "scripts_icloud_photo_archive_py"
+topic = "diagnostics_and_photos"
+name = "iCloud photo archiver"
+path = "scripts/icloud_photo_archive.py"
+kind = "CLI"
+status = "active"
+safety = "mutating"
+when = "Copy photos to the NAS, prove each copy, and collect them in an album to delete by hand."
+commands = ["./scripts/icloud_photo_archive.py"]

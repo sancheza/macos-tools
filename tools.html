@@ -1,0 +1,743 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>macOS Tools Directory</title>
+  <style>
+    :root {
+      --bg: #f6f8fa;
+      --surface: #ffffff;
+      --surface-alt: #f0f3f7;
+      --border: #d8dee6;
+      --text: #1b2430;
+      --muted: #586575;
+      --accent: #0b63ce;
+      --accent-soft: #e8f1fc;
+      --green: #166534;
+      --green-bg: #dcfce7;
+      --amber: #9a3412;
+      --amber-bg: #ffedd5;
+      --gray: #475569;
+      --gray-bg: #e2e8f0;
+      --purple: #6b21a8;
+      --purple-bg: #f3e8ff;
+      --code-bg: #0f172a;
+      --code-fg: #e2e8f0;
+      --shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --surface: #161b22;
+        --surface-alt: #1f2630;
+        --border: #30363d;
+        --text: #e6edf3;
+        --muted: #8b949e;
+        --accent: #58a6ff;
+        --accent-soft: #172b45;
+        --green: #7ee787;
+        --green-bg: #122d1b;
+        --amber: #f0a850;
+        --amber-bg: #31200c;
+        --gray: #b1bac4;
+        --gray-bg: #262c36;
+        --purple: #d2a8ff;
+        --purple-bg: #271a3c;
+        --code-bg: #090d13;
+        --code-fg: #e6edf3;
+        --shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .wrap {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 24px 20px 60px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+    h1 { margin: 0; font-size: 1.75rem; letter-spacing: -0.02em; }
+    .subtitle { margin: 4px 0 0; color: var(--muted); font-size: 0.96rem; }
+    .stats {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .stat-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 0.85rem;
+      color: var(--muted);
+      box-shadow: var(--shadow);
+    }
+    .stat-box strong { color: var(--text); font-size: 1rem; margin-right: 4px; }
+    .controls {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--bg);
+      padding: 12px 0 14px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 20px;
+    }
+    .search-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .search-input {
+      flex: 1 1 300px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.95rem;
+    }
+    .search-input:focus {
+      outline: 2px solid var(--accent);
+      border-color: transparent;
+    }
+    .view-toggle {
+      display: inline-flex;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      background: var(--surface);
+    }
+    .view-toggle button {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      padding: 8px 14px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+    .view-toggle button.active {
+      background: var(--accent);
+      color: #fff;
+    }
+    .pill-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-top: 6px;
+    }
+    .pill {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: background 0.12s, border-color 0.12s;
+    }
+    .pill:hover { border-color: var(--accent); }
+    .pill.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .pill .count { opacity: 0.78; font-size: 0.78rem; margin-left: 3px; }
+    .sep { width: 1px; height: 20px; background: var(--border); margin: 0 4px; }
+    .topic-section { margin-bottom: 34px; }
+    .topic-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 12px;
+    }
+    .topic-header h2 { margin: 0; font-size: 1.25rem; }
+    .topic-count { color: var(--muted); font-weight: 400; font-size: 0.95rem; }
+    .topic-summary { margin: 3px 0 0; color: var(--muted); font-size: 0.9rem; }
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+      gap: 14px;
+    }
+    @media (max-width: 520px) {
+      .card-grid { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 15px 16px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .card h3 { margin: 0; font-size: 1.03rem; }
+    .path-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 3px;
+      flex-wrap: wrap;
+    }
+    .path-chip {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.78rem;
+      color: var(--accent);
+      text-decoration: none;
+    }
+    .path-chip:hover { text-decoration: underline; }
+    .doc-link {
+      font-size: 0.74rem;
+      padding: 1px 7px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      text-decoration: none;
+    }
+    .doc-link:hover { border-color: var(--accent); color: var(--accent); }
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      justify-content: flex-end;
+    }
+    .badge {
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .badge-kind { background: var(--accent-soft); color: var(--accent); }
+    .badge-readonly { background: var(--green-bg); color: var(--green); }
+    .badge-mutating { background: var(--amber-bg); color: var(--amber); }
+    .badge-retired { background: var(--gray-bg); color: var(--gray); }
+    .badge-demo { background: var(--purple-bg); color: var(--purple); }
+    .badge-platform { background: var(--surface-alt); color: var(--muted); border: 1px solid var(--border); }
+    .when { margin: 0; font-size: 0.9rem; color: var(--text); }
+    .cmds { display: flex; flex-direction: column; gap: 5px; }
+    .cmd-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--code-bg);
+      color: var(--code-fg);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.8rem;
+      overflow-x: auto;
+    }
+    .cmd-row code { white-space: pre; }
+    .copy-btn {
+      flex: 0 0 auto;
+      border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(255,255,255,0.08);
+      color: var(--code-fg);
+      border-radius: 4px;
+      padding: 2px 8px;
+      font-size: 0.72rem;
+      cursor: pointer;
+    }
+    .copy-btn:hover { background: rgba(255,255,255,0.18); }
+    .meta-line {
+      font-size: 0.8rem;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      align-items: center;
+    }
+    .meta-label { font-weight: 600; color: var(--text); }
+    .meta-pill {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1px 6px;
+      font-size: 0.75rem;
+    }
+    .meta-link {
+      color: var(--muted);
+      text-decoration: none;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.75rem;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1px 6px;
+    }
+    .meta-link:hover { color: var(--accent); border-color: var(--accent); }
+    .table-wrap {
+      display: none;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow-x: auto;
+      box-shadow: var(--shadow);
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { background: var(--surface-alt); font-weight: 600; }
+    td code {
+      background: var(--surface-alt);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 0.78rem;
+    }
+    .misc-box {
+      margin-top: 36px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .misc-box h2 { margin: 0 0 10px; font-size: 1.05rem; }
+    .page-footer {
+      margin-top: 20px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .page-footer code {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-size: 0.78rem;
+      color: var(--text);
+    }
+    .page-footer .copy-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .empty-state {
+      display: none;
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--muted);
+      background: var(--surface);
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>macOS Tools Directory</h1>
+        <p class="subtitle">Every runnable script in this repo, grouped by topic.</p>
+      </div>
+      <div class="stats">
+        <div class="stat-box"><strong>5</strong> total tools</div>
+        <div class="stat-box"><strong>5</strong> active</div>
+        <div class="stat-box"><strong>2</strong> topics</div>
+      </div>
+    </header>
+
+    <div class="controls">
+      <div class="search-row">
+        <input id="search" class="search-input" type="search"
+               placeholder="Filter by tool, topic, command, host, or platform (press / to focus)..."
+               aria-label="Filter tools">
+        <div class="view-toggle" role="group" aria-label="View mode">
+          <button type="button" class="active" data-view="cards">Grouped Cards</button>
+          <button type="button" data-view="table">Compact Table</button>
+        </div>
+      </div>
+      <div class="pill-row">
+        <button class="pill active" type="button" data-filter-topic="all">All Topics <span class="count">5</span></button><button class="pill" type="button" data-filter-topic="windows_and_terminal">Windows and terminal <span class="count">3</span></button><button class="pill" type="button" data-filter-topic="diagnostics_and_photos">Diagnostics and photos <span class="count">2</span></button>
+      </div>
+      <div class="pill-row">
+        <button class="pill active" type="button" data-filter-attr="all">All Modes</button>
+        <button class="pill" type="button" data-filter-attr="safety:read-only">Read-Only</button>
+        <button class="pill" type="button" data-filter-attr="safety:mutating">Changes State</button>
+        <span class="sep"></span>
+        <button class="pill" type="button" data-filter-attr="status:active">Active Only</button>
+        <button class="pill" type="button" data-filter-attr="status:retired">Retired</button>
+        <button class="pill" type="button" data-filter-attr="kind:tui">TUI</button>
+        <button class="pill" type="button" data-filter-attr="kind:service">Services</button>
+      </div>
+    </div>
+
+    <main id="cards-view">
+      
+    <section class="topic-section" data-topic-section="windows_and_terminal" id="topic-windows_and_terminal">
+      <div class="topic-header">
+        <div>
+          <h2>Windows and terminal <span class="topic-count">(3)</span></h2>
+          <p class="topic-summary"></p>
+        </div>
+      </div>
+      <div class="card-grid">
+        
+      <article class="card" id="tool-restore_minimized_sh"
+               data-topic="windows_and_terminal"
+               data-status="active"
+               data-safety="mutating"
+               data-kind="cli"
+               data-search="restore one app&#x27;s windows restore_minimized.sh windows and terminal bring back the minimized windows of one app. cli active mutating  ./restore_minimized.sh  ">
+        <div class="card-head">
+          <div>
+            <h3>Restore one app&#x27;s windows</h3>
+            <div class="path-row">
+              <a class="path-chip" href="restore_minimized.sh">restore_minimized.sh</a>
+              
+            </div>
+          </div>
+          <div class="badges">
+            <span class="badge badge-kind">CLI</span>
+            <span class="badge badge-mutating">Changes State</span>
+            
+            
+          </div>
+        </div>
+        <p class="when">Bring back the minimized windows of one app.</p>
+        <div class="cmds"><div class="cmd-row"><code>./restore_minimized.sh</code><button class="copy-btn" type="button" data-cmd="./restore_minimized.sh" title="Copy command">Copy</button></div></div>
+        
+        
+      </article>
+
+      <article class="card" id="tool-restore_minimized_all_sh"
+               data-topic="windows_and_terminal"
+               data-status="active"
+               data-safety="mutating"
+               data-kind="cli"
+               data-search="restore all windows restore_minimized_all.sh windows and terminal bring back every minimized window. cli active mutating  ./restore_minimized_all.sh  ">
+        <div class="card-head">
+          <div>
+            <h3>Restore all windows</h3>
+            <div class="path-row">
+              <a class="path-chip" href="restore_minimized_all.sh">restore_minimized_all.sh</a>
+              
+            </div>
+          </div>
+          <div class="badges">
+            <span class="badge badge-kind">CLI</span>
+            <span class="badge badge-mutating">Changes State</span>
+            
+            
+          </div>
+        </div>
+        <p class="when">Bring back every minimized window.</p>
+        <div class="cmds"><div class="cmd-row"><code>./restore_minimized_all.sh</code><button class="copy-btn" type="button" data-cmd="./restore_minimized_all.sh" title="Copy command">Copy</button></div></div>
+        
+        
+      </article>
+
+      <article class="card" id="tool-scripts_termbg_sh"
+               data-topic="windows_and_terminal"
+               data-status="active"
+               data-safety="mutating"
+               data-kind="cli"
+               data-search="terminal look saver scripts/termbg.sh windows and terminal save and restore terminal colors and fonts by name. cli active mutating  ./scripts/termbg.sh  ">
+        <div class="card-head">
+          <div>
+            <h3>Terminal look saver</h3>
+            <div class="path-row">
+              <a class="path-chip" href="scripts/termbg.sh">scripts/termbg.sh</a>
+              
+            </div>
+          </div>
+          <div class="badges">
+            <span class="badge badge-kind">CLI</span>
+            <span class="badge badge-mutating">Changes State</span>
+            
+            
+          </div>
+        </div>
+        <p class="when">Save and restore Terminal colors and fonts by name.</p>
+        <div class="cmds"><div class="cmd-row"><code>./scripts/termbg.sh</code><button class="copy-btn" type="button" data-cmd="./scripts/termbg.sh" title="Copy command">Copy</button></div></div>
+        
+        
+      </article>
+      </div>
+    </section>
+    <section class="topic-section" data-topic-section="diagnostics_and_photos" id="topic-diagnostics_and_photos">
+      <div class="topic-header">
+        <div>
+          <h2>Diagnostics and photos <span class="topic-count">(2)</span></h2>
+          <p class="topic-summary"></p>
+        </div>
+      </div>
+      <div class="card-grid">
+        
+      <article class="card" id="tool-scripts_diagnose_clipboard_sh"
+               data-topic="diagnostics_and_photos"
+               data-status="active"
+               data-safety="read-only"
+               data-kind="cli"
+               data-search="universal clipboard check scripts/diagnose_clipboard.sh diagnostics and photos find why copy and paste between apple devices is not working. cli active read-only  ./scripts/diagnose_clipboard.sh  ">
+        <div class="card-head">
+          <div>
+            <h3>Universal Clipboard check</h3>
+            <div class="path-row">
+              <a class="path-chip" href="scripts/diagnose_clipboard.sh">scripts/diagnose_clipboard.sh</a>
+              
+            </div>
+          </div>
+          <div class="badges">
+            <span class="badge badge-kind">CLI</span>
+            <span class="badge badge-readonly">Read-Only</span>
+            
+            
+          </div>
+        </div>
+        <p class="when">Find why copy and paste between Apple devices is not working.</p>
+        <div class="cmds"><div class="cmd-row"><code>./scripts/diagnose_clipboard.sh</code><button class="copy-btn" type="button" data-cmd="./scripts/diagnose_clipboard.sh" title="Copy command">Copy</button></div></div>
+        
+        
+      </article>
+
+      <article class="card" id="tool-scripts_icloud_photo_archive_py"
+               data-topic="diagnostics_and_photos"
+               data-status="active"
+               data-safety="mutating"
+               data-kind="cli"
+               data-search="icloud photo archiver scripts/icloud_photo_archive.py diagnostics and photos copy photos to the nas, prove each copy, and collect them in an album to delete by hand. cli active mutating  ./scripts/icloud_photo_archive.py  ">
+        <div class="card-head">
+          <div>
+            <h3>iCloud photo archiver</h3>
+            <div class="path-row">
+              <a class="path-chip" href="scripts/icloud_photo_archive.py">scripts/icloud_photo_archive.py</a>
+              
+            </div>
+          </div>
+          <div class="badges">
+            <span class="badge badge-kind">CLI</span>
+            <span class="badge badge-mutating">Changes State</span>
+            
+            
+          </div>
+        </div>
+        <p class="when">Copy photos to the NAS, prove each copy, and collect them in an album to delete by hand.</p>
+        <div class="cmds"><div class="cmd-row"><code>./scripts/icloud_photo_archive.py</code><button class="copy-btn" type="button" data-cmd="./scripts/icloud_photo_archive.py" title="Copy command">Copy</button></div></div>
+        
+        
+      </article>
+      </div>
+    </section>
+    </main>
+
+    <div id="table-view" class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Tool</th>
+            <th>Topic</th>
+            <th>Kind</th>
+            <th>Platforms</th>
+            <th>When to use</th>
+            <th>Example</th>
+          </tr>
+        </thead>
+        <tbody>
+          
+          <tr data-topic="windows_and_terminal" data-status="active"
+              data-safety="mutating" data-kind="cli"
+              data-search="restore one app&#x27;s windows restore_minimized.sh windows and terminal bring back the minimized windows of one app. cli active mutating  ./restore_minimized.sh">
+            <td><strong>Restore one app&#x27;s windows</strong><br><a class="path-chip" href="restore_minimized.sh">restore_minimized.sh</a></td>
+            <td>Windows and terminal</td>
+            <td>CLI</td>
+            <td></td>
+            <td>Bring back the minimized windows of one app.</td>
+            <td><code>./restore_minimized.sh</code></td>
+          </tr>
+          <tr data-topic="windows_and_terminal" data-status="active"
+              data-safety="mutating" data-kind="cli"
+              data-search="restore all windows restore_minimized_all.sh windows and terminal bring back every minimized window. cli active mutating  ./restore_minimized_all.sh">
+            <td><strong>Restore all windows</strong><br><a class="path-chip" href="restore_minimized_all.sh">restore_minimized_all.sh</a></td>
+            <td>Windows and terminal</td>
+            <td>CLI</td>
+            <td></td>
+            <td>Bring back every minimized window.</td>
+            <td><code>./restore_minimized_all.sh</code></td>
+          </tr>
+          <tr data-topic="windows_and_terminal" data-status="active"
+              data-safety="mutating" data-kind="cli"
+              data-search="terminal look saver scripts/termbg.sh windows and terminal save and restore terminal colors and fonts by name. cli active mutating  ./scripts/termbg.sh">
+            <td><strong>Terminal look saver</strong><br><a class="path-chip" href="scripts/termbg.sh">scripts/termbg.sh</a></td>
+            <td>Windows and terminal</td>
+            <td>CLI</td>
+            <td></td>
+            <td>Save and restore Terminal colors and fonts by name.</td>
+            <td><code>./scripts/termbg.sh</code></td>
+          </tr>
+          <tr data-topic="diagnostics_and_photos" data-status="active"
+              data-safety="read-only" data-kind="cli"
+              data-search="universal clipboard check scripts/diagnose_clipboard.sh diagnostics and photos find why copy and paste between apple devices is not working. cli active read-only  ./scripts/diagnose_clipboard.sh">
+            <td><strong>Universal Clipboard check</strong><br><a class="path-chip" href="scripts/diagnose_clipboard.sh">scripts/diagnose_clipboard.sh</a></td>
+            <td>Diagnostics and photos</td>
+            <td>CLI</td>
+            <td></td>
+            <td>Find why copy and paste between Apple devices is not working.</td>
+            <td><code>./scripts/diagnose_clipboard.sh</code></td>
+          </tr>
+          <tr data-topic="diagnostics_and_photos" data-status="active"
+              data-safety="mutating" data-kind="cli"
+              data-search="icloud photo archiver scripts/icloud_photo_archive.py diagnostics and photos copy photos to the nas, prove each copy, and collect them in an album to delete by hand. cli active mutating  ./scripts/icloud_photo_archive.py">
+            <td><strong>iCloud photo archiver</strong><br><a class="path-chip" href="scripts/icloud_photo_archive.py">scripts/icloud_photo_archive.py</a></td>
+            <td>Diagnostics and photos</td>
+            <td>CLI</td>
+            <td></td>
+            <td>Copy photos to the NAS, prove each copy, and collect them in an album to delete by hand.</td>
+            <td><code>./scripts/icloud_photo_archive.py</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div id="empty-state" class="empty-state">
+      No tools match the current filter. Clear the search or switch back to <strong>All Topics</strong>.
+    </div>
+
+    <section class="misc-box">
+      <h2>Other Directories &amp; Legacy Files</h2>
+      <table>
+        <thead><tr><th>Path</th><th>Role</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <footer class="page-footer">
+      <span>Generated from <a class="path-chip" href="tools_catalog.toml">tools_catalog.toml</a>.</span>
+      <span>Rebuild / check:</span>
+      <code>~/dev/infrastructure/scripts/build_tool_directory.py --root . &amp;&amp; ~/dev/infrastructure/scripts/build_tool_directory.py --root . --check</code>
+      <button class="copy-btn" type="button" data-cmd="~/dev/infrastructure/scripts/build_tool_directory.py --root . &amp;&amp; ~/dev/infrastructure/scripts/build_tool_directory.py --root . --check" title="Copy rebuild command">Copy</button>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      const searchEl = document.getElementById("search");
+      const cardsView = document.getElementById("cards-view");
+      const tableView = document.getElementById("table-view");
+      const emptyEl = document.getElementById("empty-state");
+      let activeTopic = "all";
+      let activeAttr = "all";
+      let viewMode = "cards";
+
+      function matches(el, q) {
+        if (activeTopic !== "all" && el.dataset.topic !== activeTopic) return false;
+        if (activeAttr !== "all") {
+          const [key, val] = activeAttr.split(":");
+          const actual = el.dataset[key] || "";
+          if (key === "kind") {
+            if (!actual.includes(val)) return false;
+          } else if (actual !== val) {
+            return false;
+          }
+        }
+        if (q && !(el.dataset.search || "").includes(q)) return false;
+        return true;
+      }
+
+      function applyFilters() {
+        const q = searchEl.value.trim().toLowerCase();
+        let visible = 0;
+
+        document.querySelectorAll(".card").forEach((card) => {
+          const show = matches(card, q);
+          card.classList.toggle("hidden", !show);
+          if (show) visible++;
+        });
+
+        document.querySelectorAll(".topic-section").forEach((sec) => {
+          const anyShown = sec.querySelector(".card:not(.hidden)") !== null;
+          sec.classList.toggle("hidden", !anyShown);
+        });
+
+        document.querySelectorAll("#table-view tbody tr").forEach((row) => {
+          row.classList.toggle("hidden", !matches(row, q));
+        });
+
+        emptyEl.style.display = visible === 0 ? "block" : "none";
+      }
+
+      document.querySelectorAll("[data-filter-topic]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("[data-filter-topic]").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          activeTopic = btn.dataset.filterTopic;
+          applyFilters();
+        });
+      });
+
+      document.querySelectorAll("[data-filter-attr]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("[data-filter-attr]").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          activeAttr = btn.dataset.filterAttr;
+          applyFilters();
+        });
+      });
+
+      document.querySelectorAll("[data-view]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("[data-view]").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          viewMode = btn.dataset.view;
+          cardsView.style.display = viewMode === "cards" ? "block" : "none";
+          tableView.style.display = viewMode === "table" ? "block" : "none";
+        });
+      });
+
+      document.querySelectorAll(".copy-btn").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const text = btn.dataset.cmd || "";
+          try {
+            await navigator.clipboard.writeText(text);
+            btn.textContent = "Copied";
+            setTimeout(() => { btn.textContent = "Copy"; }, 1200);
+          } catch (_err) {
+            btn.textContent = "Failed";
+            setTimeout(() => { btn.textContent = "Copy"; }, 1200);
+          }
+        });
+      });
+
+      searchEl.addEventListener("input", applyFilters);
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "/" && document.activeElement !== searchEl) {
+          e.preventDefault();
+          searchEl.focus();
+        } else if (e.key === "Escape" && document.activeElement === searchEl) {
+          searchEl.value = "";
+          applyFilters();
+          searchEl.blur();
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
